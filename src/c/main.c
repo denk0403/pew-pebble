@@ -19,19 +19,22 @@ typedef struct {
   const char *name;
   uint32_t sprite;
   int cooldown_ms, recoil;
+  uint32_t pulse_ms;
   GColor bright, mid, dim;
 } Gun;
 
+// The watch sets motor strength. Scale the pulse length with visual recoil
+// and leave time for clean accelerometer samples before the next shot.
 static const Gun s_guns[GUN_COUNT] = {
-  [GUN_PHOTON] = {"PHOTON", RESOURCE_ID_BLASTER, 100, 8,
+  [GUN_PHOTON] = {"PHOTON", RESOURCE_ID_BLASTER, 100, 8, 22,
                   GColorCyan, GColorTiffanyBlue, GColorMidnightGreen},
-  [GUN_PLASMA] = {"PLASMA", RESOURCE_ID_PLASMA, 150, 11,
+  [GUN_PLASMA] = {"PLASMA", RESOURCE_ID_PLASMA, 150, 11, 32,
                   GColorRichBrilliantLavender, GColorLavenderIndigo, GColorIndigo},
-  [GUN_ION] = {"ION", RESOURCE_ID_ION, 80, 4,
+  [GUN_ION] = {"ION", RESOURCE_ID_ION, 80, 4, 12,
                GColorElectricBlue, GColorPictonBlue, GColorOxfordBlue},
-  [GUN_TESLA] = {"TESLA", RESOURCE_ID_TESLA, 120, 7,
+  [GUN_TESLA] = {"TESLA", RESOURCE_ID_TESLA, 120, 7, 18,
                  GColorYellow, GColorChromeYellow, GColorWindsorTan},
-  [GUN_VOID] = {"VOID", RESOURCE_ID_VOID, 140, 9,
+  [GUN_VOID] = {"VOID", RESOURCE_ID_VOID, 140, 9, 26,
                 GColorMagenta, GColorJazzberryJam, GColorImperialPurple},
 };
 
@@ -178,6 +181,11 @@ static void next_frame(void *context) {
 
 static void fire(void) {
   sound_play(s_gun);
+  if (!quiet_time_is_active()) {
+    vibes_enqueue_custom_pattern((VibePattern){
+      .durations = &s_guns[s_gun].pulse_ms, .num_segments = 1,
+    });
+  }
   s_motion.cooldown = s_motion.interval_samples;
   if (s_timer) app_timer_cancel(s_timer);
   set_frame(FRAMES);
@@ -252,6 +260,7 @@ static void appear(Window *window) {
 
 static void disappear(Window *window) {
   stop_repeat();
+  vibes_cancel();
   accel_data_service_unsubscribe();
   tick_timer_service_unsubscribe();
   if (s_timer) app_timer_cancel(s_timer);

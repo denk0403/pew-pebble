@@ -55,7 +55,7 @@ static void test_grip(int sign) {
   assert(shots == 10);
 }
 
-static void test_cooldown(int interval_samples) {
+static void test_cooldown(int interval_samples, int pulse_ms) {
   Vector rest = {0, 1000, 0}, kick = {0, 1400, 0};
   Motion m = {.interval_samples = interval_samples};
   settle(&m, rest, 10);
@@ -65,13 +65,27 @@ static void test_cooldown(int interval_samples) {
   settle(&m, rest, interval_samples - 2);
   assert(!motion_update(&m, kick, false));
   settle(&m, rest, 10);
+
+  // Simulate a motor jolt in every sample touched by the pulse, including
+  // one extra sample for the two-sample accelerometer delivery batches.
+  int noisy_samples = (pulse_ms + 9) / 10 + 1;
+  for (int shot = 0; shot < 5; ++shot) {
+    assert(motion_update(&m, kick, false));
+    for (int i = 0; i < noisy_samples; ++i) {
+      Vector rumble = {0, i % 2 ? 1800 : 200, 0};
+      assert(!motion_update(&m, rumble, true));
+    }
+    settle(&m, rest, interval_samples - 1 - noisy_samples);
+  }
+  settle(&m, rest, 15);
 }
 
 int main(void) {
-  const int intervals[] = {10, 15, 8, 12, 14};
-  for (unsigned i = 0; i < sizeof(intervals) / sizeof(intervals[0]); ++i) {
-    test_cooldown(intervals[i]);
-  }
+  test_cooldown(10, 22);
+  test_cooldown(15, 32);
+  test_cooldown(8, 12);
+  test_cooldown(12, 18);
+  test_cooldown(14, 26);
   test_grip(1);
   test_grip(-1);
   Motion m = {.interval_samples = 10};

@@ -12,13 +12,15 @@ Five motion-triggered ray guns for Pebble Time 2 (Emery). Wear the watch on the 
 
 Pew starts on Photon. Each gun has a distinct sprite, HUD palette, muzzle flash, recoil, and sound.
 
-| Gun | Sound | Cooldown | Sound duration |
-| --- | --- | ---: | ---: |
-| Photon | Classic cartoon pew | 100 ms | 240 ms |
-| Plasma | Low bubbling zap | 150 ms | 330 ms |
-| Ion | High sliding whistle | 80 ms | 160 ms |
-| Tesla | Crackling electric buzz | 120 ms | 210 ms |
-| Void | Distorted pulse with echo | 140 ms | 360 ms |
+| Gun | Sound | Cooldown | Sound duration | Recoil pulse |
+| --- | --- | ---: | ---: | ---: |
+| Photon | Classic cartoon pew | 100 ms | 240 ms | 22 ms |
+| Plasma | Low bubbling zap | 150 ms | 330 ms | 32 ms |
+| Ion | High sliding whistle | 80 ms | 160 ms | 12 ms |
+| Tesla | Crackling electric buzz | 120 ms | 210 ms | 18 ms |
+| Void | Distorted pulse with echo | 140 ms | 360 ms | 26 ms |
+
+Each shot gives a short vibration unless Quiet Time is active. The watch controls motor strength, so heavier guns use longer pulses to make recoil feel stronger. The motion detector ignores samples flagged as vibration and rebuilds its history during the cooldown.
 
 The clock follows the watch's 12/24-hour preference. The energy meter is decorative. All processing runs on the watch while Pew is open. A muted shot still animates. If the beam appears without sound, check the watch's speaker volume, mute setting and Quiet Time.
 
