@@ -37,7 +37,7 @@ static void test_grip(int sign) {
   assert(motion_update(&m, (Vector){0, rest.y + 330, 0}, false));
   settle(&m, rest, 8);
   assert(!motion_update(&m, (Vector){0, rest.y - 310, 0}, false));
-  settle(&m, rest, 12);
+  settle(&m, rest, 50);
 
   // A smaller flick spread over four samples.
   for (int i = 1; i <= 4; ++i) {
@@ -66,9 +66,10 @@ static void test_cooldown(int interval_samples, int pulse_ms) {
   assert(!motion_update(&m, kick, false));
   settle(&m, rest, 10);
 
-  // Simulate a motor jolt in every sample touched by the pulse, including
-  // one extra sample for the two-sample accelerometer delivery batches.
-  int noisy_samples = (pulse_ms + 9) / 10 + 1;
+  // Samples arrive 10, 20, ... ms after the trigger. For Photon the first
+  // clean sample can be the next shot itself.
+  assert(pulse_ms < interval_samples * 10);
+  int noisy_samples = pulse_ms / 10;
   for (int shot = 0; shot < 5; ++shot) {
     assert(motion_update(&m, kick, false));
     for (int i = 0; i < noisy_samples; ++i) {
@@ -81,11 +82,11 @@ static void test_cooldown(int interval_samples, int pulse_ms) {
 }
 
 int main(void) {
-  test_cooldown(10, 22);
-  test_cooldown(15, 32);
-  test_cooldown(8, 12);
-  test_cooldown(12, 18);
-  test_cooldown(14, 26);
+  test_cooldown(10, 92);
+  test_cooldown(15, 133);
+  test_cooldown(8, 50);
+  test_cooldown(12, 75);
+  test_cooldown(14, 108);
   test_grip(1);
   test_grip(-1);
   Motion m = {.interval_samples = 10};

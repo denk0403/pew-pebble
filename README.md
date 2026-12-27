@@ -14,13 +14,13 @@ Pew starts on Photon. Each gun has a distinct sprite, HUD palette, muzzle flash,
 
 | Gun | Sound | Cooldown | Sound duration | Recoil pulse |
 | --- | --- | ---: | ---: | ---: |
-| Photon | Classic cartoon pew | 100 ms | 240 ms | 22 ms |
-| Plasma | Low bubbling zap | 150 ms | 330 ms | 32 ms |
-| Ion | High sliding whistle | 80 ms | 160 ms | 12 ms |
-| Tesla | Crackling electric buzz | 120 ms | 210 ms | 18 ms |
-| Void | Distorted pulse with echo | 140 ms | 360 ms | 26 ms |
+| Photon | Classic cartoon pew | 100 ms | 240 ms | 92 ms |
+| Plasma | Low bubbling zap | 150 ms | 330 ms | 133 ms |
+| Ion | High sliding whistle | 80 ms | 160 ms | 50 ms |
+| Tesla | Crackling electric buzz | 120 ms | 210 ms | 75 ms |
+| Void | Distorted pulse with echo | 140 ms | 360 ms | 108 ms |
 
-Each shot gives a short vibration unless Quiet Time is active. The watch controls motor strength, so heavier guns use longer pulses to make recoil feel stronger. The motion detector ignores samples flagged as vibration and rebuilds its history during the cooldown.
+Each shot gives a vibration unless Quiet Time is active. The watch controls motor strength, so heavier guns use longer pulses to make recoil feel stronger. During recoil, the motion detector ignores samples flagged as vibration and keeps the previous wrist orientation as a reference for the next flick.
 
 The clock follows the watch's 12/24-hour preference. The energy meter is decorative. All processing runs on the watch while Pew is open. A muted shot still animates. If the beam appears without sound, check the watch's speaker volume, mute setting and Quiet Time.
 

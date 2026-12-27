@@ -21,7 +21,13 @@ static bool along_strap(Vector a, Vector b, int threshold) {
 bool motion_update(Motion *m, Vector sample, bool vibrating) {
   if (m->cooldown) --m->cooldown;
   if (vibrating) {
-    m->count = 0;
+    // Recoil can end less than one sample before the next shot. Hold the
+    // pre-pulse pose in both detection windows and discard all motor data.
+    if (m->cooldown && m->count == 4) {
+      for (int i = 0; i < 4; ++i) m->history[i] = m->gravity;
+    } else {
+      m->count = 0;
+    }
     m->active = false;
     return false;
   }

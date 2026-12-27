@@ -23,18 +23,17 @@ typedef struct {
   GColor bright, mid, dim;
 } Gun;
 
-// The watch sets motor strength. Scale the pulse length with visual recoil
-// and leave time for clean accelerometer samples before the next shot.
+// The watch sets motor strength. Keep each pulse shorter than its cooldown.
 static const Gun s_guns[GUN_COUNT] = {
-  [GUN_PHOTON] = {"PHOTON", RESOURCE_ID_BLASTER, 100, 8, 22,
+  [GUN_PHOTON] = {"PHOTON", RESOURCE_ID_BLASTER, 100, 8, 92,
                   GColorCyan, GColorTiffanyBlue, GColorMidnightGreen},
-  [GUN_PLASMA] = {"PLASMA", RESOURCE_ID_PLASMA, 150, 11, 32,
+  [GUN_PLASMA] = {"PLASMA", RESOURCE_ID_PLASMA, 150, 11, 133,
                   GColorRichBrilliantLavender, GColorLavenderIndigo, GColorIndigo},
-  [GUN_ION] = {"ION", RESOURCE_ID_ION, 80, 4, 12,
+  [GUN_ION] = {"ION", RESOURCE_ID_ION, 80, 4, 50,
                GColorElectricBlue, GColorPictonBlue, GColorOxfordBlue},
-  [GUN_TESLA] = {"TESLA", RESOURCE_ID_TESLA, 120, 7, 18,
+  [GUN_TESLA] = {"TESLA", RESOURCE_ID_TESLA, 120, 7, 75,
                  GColorYellow, GColorChromeYellow, GColorWindsorTan},
-  [GUN_VOID] = {"VOID", RESOURCE_ID_VOID, 140, 9, 26,
+  [GUN_VOID] = {"VOID", RESOURCE_ID_VOID, 140, 9, 108,
                 GColorMagenta, GColorJazzberryJam, GColorImperialPurple},
 };
 
