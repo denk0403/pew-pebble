@@ -20,15 +20,22 @@ Pew starts on Photon. Each gun has a distinct sprite, HUD palette, muzzle flash,
 | Tesla | Crackling electric buzz | 120 ms | 210 ms | 75 ms |
 | Void | Distorted pulse with echo | 140 ms | 360 ms | 108 ms |
 
-Each shot gives a vibration unless Quiet Time is active. The watch controls motor strength, so heavier guns use longer pulses to make recoil feel stronger. During recoil, the motion detector ignores samples flagged as vibration and keeps the previous wrist orientation as a reference for the next flick.
+With vibration enabled, each shot gives a vibration unless Quiet Time is active. The watch controls motor strength, so heavier guns use longer pulses to make recoil feel stronger. During recoil, the motion detector ignores samples flagged as vibration and keeps the previous wrist orientation as a reference for the next flick.
 
-The clock follows the watch's 12/24-hour preference. The energy meter is decorative. All processing runs on the watch while Pew is open. A muted shot still animates. If the beam appears without sound, check the watch's speaker volume, mute setting and Quiet Time.
+The clock follows the watch's 12/24-hour preference. The energy meter is decorative. Motion detection, graphics and sound run on the watch.
+
+## Phone settings
+
+In the Pebble phone app, open the settings gear for **Pew**. Switch **Sound effects** and **Vibration** on or off independently, then tap **Save**. Both start on and apply to all five guns. Turn both off for visual effects alone.
+
+Pew saves the choices on the watch and the phone. If Pew was closed or disconnected when you saved, open it on the watch with the phone connected to sync the changes. If sound is enabled but silent, check the watch's speaker volume, mute setting and Quiet Time.
 
 ## Build and install
 
 Built with Pebble SDK 4.44 and pebble-tool 5.3.0. Use watch firmware with support for the Speaker API.
 
 ```sh
+npm ci
 pebble build
 pebble install --emulator emery
 ```
@@ -42,6 +49,8 @@ The detector samples at 100 Hz. In a thumb-up grip, gravity is mostly along the 
 The detector re-arms during each cooldown. The app synthesizes all five sounds once at launch and mixes up to five overlapping shots into one signed 16-bit PCM stream at 16 kHz. Switching guns lets the previous sound finish. The mixer soft-limits peaks to avoid clipping. When starting a burst, Pew gives the speaker 80 ms to start before writing the first batch. Audible latency also depends on the firmware and audio hardware.
 
 ## Tests
+
+After building, run `node tests/settings_test.js` to check the bundled phone settings, cancellation, and startup sync.
 
 Run the motion and mixer tests with a C11 compiler.
 

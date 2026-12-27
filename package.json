@@ -1,15 +1,19 @@
 {
   "name": "pew",
   "author": "Dennis Kats",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "keywords": ["pebble-app"],
-  "dependencies": {},
+  "dependencies": {
+    "@rebble/clay": "1.1.0"
+  },
   "pebble": {
     "displayName": "Pew",
     "uuid": "b74135bd-37d6-443d-8f3c-4247982ea237",
     "sdkVersion": "3",
     "enableMultiJS": true,
+    "capabilities": ["configurable"],
+    "messageKeys": ["SoundEnabled", "VibrationEnabled"],
     "targetPlatforms": ["emery"],
     "watchapp": { "watchface": false },
     "resources": {

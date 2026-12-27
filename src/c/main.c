@@ -15,6 +15,31 @@ static const char *s_period;
 
 enum { FRAMES = 5, HOLD_MS = 150 };
 
+enum { PERSIST_SOUND = 1, PERSIST_VIBRATION = 2 };
+static bool s_sound_enabled, s_vibration_enabled;
+
+static bool read_enabled(uint32_t key) {
+  return !persist_exists(key) || persist_read_bool(key);
+}
+
+static void update_enabled(Tuple *value, uint32_t key, bool *enabled) {
+  if (!value || (value->type != TUPLE_INT && value->type != TUPLE_UINT)) return;
+  bool next = value->value->uint8 != 0;
+  if (*enabled == next) return;
+  *enabled = next;
+  if (persist_write_bool(key, next) < 0) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "Could not save setting %d", (int)key);
+  }
+}
+
+static void receive_settings(DictionaryIterator *inbox, void *context) {
+  update_enabled(dict_find(inbox, MESSAGE_KEY_SoundEnabled), PERSIST_SOUND, &s_sound_enabled);
+  update_enabled(dict_find(inbox, MESSAGE_KEY_VibrationEnabled), PERSIST_VIBRATION,
+                 &s_vibration_enabled);
+  if (!s_sound_enabled) sound_stop();
+  if (!s_vibration_enabled) vibes_cancel();
+}
+
 typedef struct {
   const char *name;
   uint32_t sprite;
@@ -179,8 +204,8 @@ static void next_frame(void *context) {
 }
 
 static void fire(void) {
-  sound_play(s_gun);
-  if (!quiet_time_is_active()) {
+  if (s_sound_enabled) sound_play(s_gun);
+  if (s_vibration_enabled && !quiet_time_is_active()) {
     vibes_enqueue_custom_pattern((VibePattern){
       .durations = &s_guns[s_gun].pulse_ms, .num_segments = 1,
     });
@@ -293,6 +318,14 @@ static void unload(Window *window) {
 static void init(void) {
   s_window = window_create();
   if (!s_window) return;
+  s_sound_enabled = read_enabled(PERSIST_SOUND);
+  s_vibration_enabled = read_enabled(PERSIST_VIBRATION);
+  app_message_register_inbox_received(receive_settings);
+  AppMessageResult result = app_message_open(APP_MESSAGE_INBOX_SIZE_MINIMUM,
+                                              APP_MESSAGE_OUTBOX_SIZE_MINIMUM);
+  if (result != APP_MSG_OK) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "Cannot receive settings: %d", (int)result);
+  }
   sound_init();
   window_set_click_config_provider(s_window, configure_clicks);
   window_set_background_color(s_window, GColorBlack);
@@ -303,6 +336,7 @@ static void init(void) {
 }
 
 static void deinit(void) {
+  app_message_deregister_callbacks();
   if (s_window) window_destroy(s_window);
 }
 
