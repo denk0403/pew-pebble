@@ -1,0 +1,23 @@
+{
+  "name": "pew",
+  "author": "Dennis Kats",
+  "version": "1.0.0",
+  "private": true,
+  "keywords": ["pebble-app"],
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Pew",
+    "uuid": "b74135bd-37d6-443d-8f3c-4247982ea237",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["emery"],
+    "watchapp": { "watchface": false },
+    "resources": {
+      "media": [
+        { "type": "bitmap", "name": "ICON", "file": "images/icon.png", "menuIcon": true },
+        { "type": "bitmap", "name": "HUD", "file": "images/hud.png" },
+        { "type": "bitmap", "name": "BLASTER", "file": "images/blaster.png" }
+      ]
+    }
+  }
+}
