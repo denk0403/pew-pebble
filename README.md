@@ -1,10 +1,26 @@
 # Pew
 
-A motion-triggered ray gun for Pebble Time 2 (Emery). Open Pew, hold still for a moment and give your wrist a quick, small flick in any direction. Let it settle before firing again. Press Back to exit.
+Five motion-triggered ray guns for Pebble Time 2 (Emery). Wear the watch on the back of your wrist, extend your arm with your thumb pointing up, and flick your wrist up or down like a finger gun kicking back. Each distinct flick can fire, including the downward stroke.
 
 ![Pew firing on the Emery emulator](preview_emery.gif)
 
-The speaker plays a 240 ms synthesized laser sweep. Pew respects the watch's mute setting, so a muted shot still animates. The clock follows the watch's 12/24-hour preference. The energy meter is decorative. All processing runs on the watch while Pew is open.
+## Controls
+
+- **Up** selects the next gun. **Down** selects the previous one. Both wrap around.
+- **Select** fires immediately. Hold for 150 ms to start automatic fire, then release to stop. Flicks are ignored while Select is held.
+- **Back** exits Pew.
+
+Pew starts on Photon. Each gun has a distinct sprite, HUD palette, muzzle flash, recoil, and sound.
+
+| Gun | Sound | Cooldown | Sound duration |
+| --- | --- | ---: | ---: |
+| Photon | Classic cartoon pew | 100 ms | 240 ms |
+| Plasma | Low bubbling zap | 150 ms | 330 ms |
+| Ion | High sliding whistle | 80 ms | 160 ms |
+| Tesla | Crackling electric buzz | 120 ms | 210 ms |
+| Void | Distorted pulse with echo | 140 ms | 360 ms |
+
+The clock follows the watch's 12/24-hour preference. The energy meter is decorative. All processing runs on the watch while Pew is open. A muted shot still animates. If the beam appears without sound, check the watch's speaker volume, mute setting and Quiet Time.
 
 ## Build and install
 
@@ -15,22 +31,40 @@ pebble build
 pebble install --emulator emery
 ```
 
-To load the build onto a paired watch with a CloudPebble developer connection, run `pebble install --cloudpebble` from this directory.
+To update a paired watch with a CloudPebble developer connection, run `pebble install --cloudpebble` from this directory.
 
-## Test motion
+## Motion and sound
 
-Run the detector tests with a C11 compiler.
+The detector samples at 100 Hz. In a thumb-up grip, gravity is mostly along the strap (the watch's Y axis). The detector accepts either sign of Y and looks for a change of at least 250 milli-g over 20 ms or 360 milli-g over 40 ms. It rejects changes dominated by thrusting along the forearm or swinging sideways. An abrupt whole-arm movement in the same direction can look like a wrist flick to the accelerometer.
+
+The detector re-arms during each cooldown. The app synthesizes all five sounds once at launch and mixes up to five overlapping shots into one signed 16-bit PCM stream at 16 kHz. Switching guns lets the previous sound finish. The mixer soft-limits peaks to avoid clipping. When starting a burst, Pew gives the speaker 80 ms to start before writing the first batch. Audible latency also depends on the firmware and audio hardware.
+
+## Tests
+
+Run the motion and mixer tests with a C11 compiler.
 
 ```sh
 cc -std=c11 -Wall -Wextra src/c/motion.c tests/motion_test.c -o /tmp/pew-motion-test
 /tmp/pew-motion-test
+cc -std=c11 -Wall -Wextra src/c/mixer.c tests/mixer_test.c -o /tmp/pew-mixer-test
+/tmp/pew-mixer-test
 ```
 
-With Pew open in the emulator, send a single jolt and its rebound. Expect one shot and a return to READY.
+With Photon selected in the emulator, inject five alternating flicks 100 ms apart. Expect five shots with overlapping tails and a refilled energy meter.
 
 ```sh
-awk 'BEGIN {for (i=0; i<40; i++) print (i==10 ? 330 : i==11 ? -300 : 0) ",0,-1000"}' > /tmp/pew-jolt.csv
-pebble emu-accel custom /tmp/pew-jolt.csv --emulator emery
+awk 'BEGIN {
+  for (i = 0; i < 20; ++i) print "0,1000,0"
+  for (i = 0; i < 5; ++i) {
+    d = i % 2 ? 1 : -1
+    print "0," (1000 + 330*d) ",0"
+    print "0," (1000 + 420*d) ",0"
+    print "0," (1000 - 310*d) ",0"
+    print "0," (1000 - 80*d) ",0"
+    for (j = 0; j < 6; ++j) print "0,1000,0"
+  }
+}' > /tmp/pew-recoil.csv
+pebble emu-accel custom /tmp/pew-recoil.csv --emulator emery
 ```
 
-The detector in `src/c/motion.c` compares all three axes at 50 Hz. Initial thresholds are a 250 milli-g change over 20 ms or 360 milli-g over 40 ms. Lower the thresholds for gentler flicks or raise them if everyday movement triggers shots. A 280 ms cooldown and three quiet samples prevent repeated shots from a single gesture. These values were tested with simulated motion and may need adjustment on a physical watch.
+The thresholds in `src/c/motion.c` were tested with simulated motion and may need adjustment on a physical watch.

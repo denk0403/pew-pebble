@@ -1,7 +1,7 @@
 {
   "name": "pew",
   "author": "Dennis Kats",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "keywords": ["pebble-app"],
   "dependencies": {},
@@ -16,7 +16,11 @@
       "media": [
         { "type": "bitmap", "name": "ICON", "file": "images/icon.png", "menuIcon": true },
         { "type": "bitmap", "name": "HUD", "file": "images/hud.png" },
-        { "type": "bitmap", "name": "BLASTER", "file": "images/blaster.png" }
+        { "type": "bitmap", "name": "BLASTER", "file": "images/blaster.png" },
+        { "type": "bitmap", "name": "PLASMA", "file": "images/plasma.png" },
+        { "type": "bitmap", "name": "ION", "file": "images/ion.png" },
+        { "type": "bitmap", "name": "TESLA", "file": "images/tesla.png" },
+        { "type": "bitmap", "name": "VOID", "file": "images/void.png" }
       ]
     }
   }

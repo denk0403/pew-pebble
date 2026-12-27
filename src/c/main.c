@@ -6,38 +6,119 @@ static Window *s_window;
 static Layer *s_canvas;
 static GBitmap *s_hud, *s_blaster;
 static Motion s_motion;
-static AppTimer *s_timer;
+static AppTimer *s_timer, *s_repeat;
+static GunId s_gun;
+static GColor s_palette[16];
 static int s_frame;
 static char s_clock[6];
 static const char *s_period;
 
-enum { FRAMES = 5, FRAME_MS = 50 };
+enum { FRAMES = 5, HOLD_MS = 150 };
+
+typedef struct {
+  const char *name;
+  uint32_t sprite;
+  int cooldown_ms, recoil;
+  GColor bright, mid, dim;
+} Gun;
+
+static const Gun s_guns[GUN_COUNT] = {
+  [GUN_PHOTON] = {"PHOTON", RESOURCE_ID_BLASTER, 100, 8,
+                  GColorCyan, GColorTiffanyBlue, GColorMidnightGreen},
+  [GUN_PLASMA] = {"PLASMA", RESOURCE_ID_PLASMA, 150, 11,
+                  GColorRichBrilliantLavender, GColorLavenderIndigo, GColorIndigo},
+  [GUN_ION] = {"ION", RESOURCE_ID_ION, 80, 4,
+               GColorElectricBlue, GColorPictonBlue, GColorOxfordBlue},
+  [GUN_TESLA] = {"TESLA", RESOURCE_ID_TESLA, 120, 7,
+                 GColorYellow, GColorChromeYellow, GColorWindsorTan},
+  [GUN_VOID] = {"VOID", RESOURCE_ID_VOID, 140, 9,
+                GColorMagenta, GColorJazzberryJam, GColorImperialPurple},
+};
+
+static void tint_hud(const Gun *gun) {
+  if (!s_hud || gbitmap_get_format(s_hud) != GBitmapFormat4BitPalette) return;
+  GColor *palette = gbitmap_get_palette(s_hud);
+  for (unsigned i = 0; i < ARRAY_LENGTH(s_palette); ++i) {
+    switch (s_palette[i].argb) {
+      case GColorCyanARGB8: palette[i] = gun->bright; break;
+      case GColorTiffanyBlueARGB8: palette[i] = gun->mid; break;
+      case GColorMidnightGreenARGB8: palette[i] = gun->dim; break;
+    }
+  }
+}
 
 static void draw_power(GContext *ctx, int bottom, int right) {
   // Slanted capacitor bars empty on a shot and refill during recoil.
   for (int i = 0; i < 10; ++i) {
-    GColor color = i < 10 - s_frame * 2 ? GColorCyan : GColorMidnightGreen;
+    GColor color = i < 10 - s_frame * 2 ? s_guns[s_gun].bright : s_guns[s_gun].dim;
     graphics_context_set_fill_color(ctx, color);
     for (int j = 0; j < 4; ++j) {
-      graphics_fill_rect(ctx, GRect(34 + 9 * i - j, bottom - 27 + 4 * j, 7, 4),
+      graphics_fill_rect(ctx, GRect(34 + 8 * i - j, bottom - 27 + 4 * j, 6, 4),
                          0, GCornerNone);
     }
   }
-  graphics_context_set_text_color(ctx, s_frame ? GColorChromeYellow : GColorWhite);
-  graphics_draw_text(ctx, s_frame ? "FIRE" : "READY", fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
-                     GRect(right - 68, bottom - 35, 68, 32),
+  graphics_context_set_text_color(ctx, s_frame ? s_guns[s_gun].bright : GColorWhite);
+  graphics_draw_text(ctx, s_guns[s_gun].name, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
+                     GRect(right - 81, bottom - 35, 81, 32),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentRight, NULL);
 }
 
 static void draw_flash(GContext *ctx, GPoint tip) {
   GPoint end = GPoint(189, 46);
+  int radius = (s_frame - 2) * 5;
+  GColor bright = s_guns[s_gun].bright;
+  graphics_context_set_stroke_color(ctx, bright);
+  graphics_context_set_fill_color(ctx, bright);
+  graphics_context_set_stroke_width(ctx, 3);
+  if (s_gun == GUN_PLASMA) {
+    GPoint orb = GPoint(end.x - radius, end.y + radius / 2);
+    graphics_draw_line(ctx, tip, orb);
+    graphics_fill_circle(ctx, orb, radius / 2 + 4);
+    graphics_fill_circle(ctx, GPoint(tip.x + 3, tip.y - 10), 3);
+    graphics_fill_circle(ctx, GPoint(tip.x + 14, tip.y + 3), 2);
+    graphics_context_set_fill_color(ctx, GColorWhite);
+    graphics_fill_circle(ctx, orb, radius / 3 + 1);
+    return;
+  }
+  if (s_gun == GUN_ION) {
+    for (int y = -3; y <= 3; y += 6) {
+      graphics_draw_line(ctx, GPoint(tip.x, tip.y + y), GPoint(end.x, end.y + y));
+    }
+    graphics_context_set_stroke_color(ctx, GColorWhite);
+    graphics_context_set_stroke_width(ctx, 1);
+    graphics_draw_line(ctx, tip, end);
+    return;
+  }
+  if (s_gun == GUN_TESLA) {
+    int bend = s_frame % 2 ? 6 : -6;
+    GPoint a = GPoint(tip.x + 16, tip.y - 7 - bend);
+    GPoint b = GPoint(tip.x + 18, tip.y - 10 + bend);
+    graphics_draw_line(ctx, tip, a);
+    graphics_draw_line(ctx, a, b);
+    graphics_draw_line(ctx, b, end);
+    graphics_context_set_stroke_width(ctx, 1);
+    graphics_context_set_stroke_color(ctx, GColorWhite);
+    graphics_draw_line(ctx, a, GPoint(a.x + 8, a.y - 7));
+    graphics_draw_line(ctx, b, GPoint(b.x + 13, b.y + 3));
+    return;
+  }
+  if (s_gun == GUN_VOID) {
+    GPoint core = GPoint(184 - radius, 49 + radius / 2);
+    graphics_draw_line(ctx, tip, core);
+    graphics_draw_circle(ctx, core, 15 - radius / 2);
+    graphics_context_set_fill_color(ctx, GColorBlack);
+    graphics_fill_circle(ctx, core, 12 - radius / 2);
+    graphics_context_set_stroke_width(ctx, 1);
+    graphics_context_set_stroke_color(ctx, GColorWhite);
+    graphics_draw_circle(ctx, core, 11 - radius / 2);
+    return;
+  }
   graphics_context_set_stroke_color(ctx, GColorOrange);
   graphics_context_set_stroke_width(ctx, 7);
   graphics_draw_line(ctx, tip, end);
   graphics_context_set_stroke_color(ctx, GColorYellow);
   graphics_context_set_stroke_width(ctx, 3);
   graphics_draw_line(ctx, tip, end);
-  int radius = (s_frame - 2) * 5;
   graphics_context_set_fill_color(ctx, GColorChromeYellow);
   graphics_fill_circle(ctx, tip, radius / 2 + 1);
   graphics_context_set_stroke_color(ctx, GColorWhite);
@@ -69,13 +150,13 @@ static void draw(Layer *layer, GContext *ctx) {
                      GRect(clock_right - 65, 5, 65, 29), GTextOverflowModeTrailingEllipsis,
                      GTextAlignmentRight, NULL);
 
-  int kick = s_frame > 1 ? s_frame - 1 : 0;
+  int kick = s_frame > 1 ? (s_frame - 1) * s_guns[s_gun].recoil / (FRAMES - 1) : 0;
   if (s_blaster) {
     GRect sprite = gbitmap_get_bounds(s_blaster);
-    sprite.origin = GPoint(12 - 2 * kick, 41 + kick);
+    sprite.origin = GPoint(12 - kick, 41 + kick / 2);
     graphics_draw_bitmap_in_rect(ctx, s_blaster, sprite);
   }
-  if (s_frame >= 3) draw_flash(ctx, GPoint(155 - 2 * kick, 63 + kick));
+  if (s_frame >= 3) draw_flash(ctx, GPoint(155 - kick, 63 + kick / 2));
   draw_power(ctx, bounds.size.h, right);
 }
 
@@ -84,7 +165,7 @@ static void next_frame(void *context);
 static void set_frame(int frame) {
   s_frame = frame;
   if (frame) {
-    s_timer = app_timer_register(FRAME_MS, next_frame, NULL);
+    s_timer = app_timer_register(s_guns[s_gun].cooldown_ms / FRAMES, next_frame, NULL);
     if (!s_timer) s_frame = 0;
   }
   layer_mark_dirty(s_canvas);
@@ -95,15 +176,61 @@ static void next_frame(void *context) {
   set_frame(s_frame - 1);
 }
 
+static void fire(void) {
+  sound_play(s_gun);
+  s_motion.cooldown = s_motion.interval_samples;
+  if (s_timer) app_timer_cancel(s_timer);
+  set_frame(FRAMES);
+}
+
 static void on_accel(AccelData *data, uint32_t count) {
   for (uint32_t i = 0; i < count; ++i) {
     Vector sample = {data[i].x, data[i].y, data[i].z};
-    if (motion_update(&s_motion, sample, data[i].did_vibrate)) {
-      sound_play();
-      if (s_timer) app_timer_cancel(s_timer);
-      set_frame(FRAMES);
-    }
+    if (motion_update(&s_motion, sample, data[i].did_vibrate) && !s_repeat) fire();
   }
+}
+
+static void repeat_fire(void *context) {
+  fire();
+  s_repeat = app_timer_register(s_guns[s_gun].cooldown_ms, repeat_fire, NULL);
+}
+
+static void select_down(ClickRecognizerRef recognizer, void *context) {
+  if (!s_canvas || s_repeat) return;
+  if (!s_motion.cooldown) fire();
+  s_repeat = app_timer_register(HOLD_MS, repeat_fire, NULL);
+}
+
+static void stop_repeat(void) {
+  if (s_repeat) app_timer_cancel(s_repeat);
+  s_repeat = NULL;
+}
+
+static void select_up(ClickRecognizerRef recognizer, void *context) {
+  stop_repeat();
+}
+
+static void cycle(ClickRecognizerRef recognizer, void *context) {
+  if (!s_canvas) return;
+  int step = click_recognizer_get_button_id(recognizer) == BUTTON_ID_UP ? 1 : GUN_COUNT - 1;
+  GunId next = (s_gun + step) % GUN_COUNT;
+  const Gun *gun = &s_guns[next];
+  GBitmap *sprite = gbitmap_create_with_resource(gun->sprite);
+  if (!sprite) return;
+  if (s_blaster) gbitmap_destroy(s_blaster);
+  s_blaster = sprite;
+  s_gun = next;
+  s_motion.interval_samples = gun->cooldown_ms / 10;
+  tint_hud(gun);
+  if (s_timer) app_timer_cancel(s_timer);
+  s_timer = NULL;
+  set_frame(0);
+}
+
+static void configure_clicks(void *context) {
+  window_single_click_subscribe(BUTTON_ID_UP, cycle);
+  window_single_click_subscribe(BUTTON_ID_DOWN, cycle);
+  window_raw_click_subscribe(BUTTON_ID_SELECT, select_down, select_up, NULL);
 }
 
 static void update_clock(struct tm *now, TimeUnits changed) {
@@ -118,18 +245,19 @@ static void appear(Window *window) {
   time_t now = time(NULL);
   update_clock(localtime(&now), MINUTE_UNIT);
   tick_timer_service_subscribe(MINUTE_UNIT, update_clock);
-  s_motion = (Motion){0};
+  s_motion = (Motion){.interval_samples = s_guns[s_gun].cooldown_ms / 10};
   accel_data_service_subscribe(2, on_accel);
-  accel_service_set_sampling_rate(ACCEL_SAMPLING_50HZ);
+  accel_service_set_sampling_rate(ACCEL_SAMPLING_100HZ);
 }
 
 static void disappear(Window *window) {
+  stop_repeat();
   accel_data_service_unsubscribe();
   tick_timer_service_unsubscribe();
   if (s_timer) app_timer_cancel(s_timer);
   s_timer = NULL;
   s_frame = 0;
-  speaker_stop();
+  sound_stop();
 }
 
 static void load(Window *window) {
@@ -137,7 +265,11 @@ static void load(Window *window) {
   s_canvas = layer_create(layer_get_bounds(root));
   if (!s_canvas) return;
   s_hud = gbitmap_create_with_resource(RESOURCE_ID_HUD);
-  s_blaster = gbitmap_create_with_resource(RESOURCE_ID_BLASTER);
+  if (s_hud && gbitmap_get_format(s_hud) == GBitmapFormat4BitPalette) {
+    memcpy(s_palette, gbitmap_get_palette(s_hud), sizeof(s_palette));
+    tint_hud(&s_guns[s_gun]);
+  }
+  s_blaster = gbitmap_create_with_resource(s_guns[s_gun].sprite);
   layer_set_update_proc(s_canvas, draw);
   layer_add_child(root, s_canvas);
 }
@@ -154,6 +286,7 @@ static void init(void) {
   s_window = window_create();
   if (!s_window) return;
   sound_init();
+  window_set_click_config_provider(s_window, configure_clicks);
   window_set_background_color(s_window, GColorBlack);
   window_set_window_handlers(s_window, (WindowHandlers) {
     .load = load, .appear = appear, .disappear = disappear, .unload = unload,

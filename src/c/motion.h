@@ -7,10 +7,12 @@ typedef struct {
 } Vector;
 
 typedef struct {
-  Vector last, previous;
-  uint8_t quiet, cooldown;
-  bool initialized, armed;
+  Vector gravity;
+  Vector history[4];
+  uint8_t index, count, cooldown, interval_samples;
+  bool active;
 } Motion;
 
-// Feed one sample per 20 ms. Acceleration is measured in milli-g.
+// Set interval_samples to the gun cooldown in 10 ms samples.
+// Feed one sample per 10 ms. Acceleration is measured in milli-g.
 bool motion_update(Motion *motion, Vector sample, bool vibrating);
