@@ -21,7 +21,7 @@ function launch() {
       openURL: url => {
         assert.ok(url.startsWith('data:text/html'));
         const page = decodeURIComponent(url);
-        for (const label of ['Sound effects', 'Vibration', 'Save']) {
+        for (const label of ['Sensitivity', 'Sound effects', 'Vibration', 'Save']) {
           assert.ok(page.includes(label));
         }
       },
@@ -35,14 +35,25 @@ function launch() {
 assert.ok(manifest.capabilities.includes('configurable'));
 let app = launch();
 assert.equal(messages.length, 0);
+// A settings record from a previous release must leave sensitivity unset.
+storage.set('clay-settings', JSON.stringify({ SoundEnabled: false, VibrationEnabled: true }));
+app = launch();
+assert.deepEqual(messages.pop(), {
+  [manifest.messageKeys.SoundEnabled]: 0,
+  [manifest.messageKeys.VibrationEnabled]: 1
+});
+const levels = [0, 50, 95, 100];
 for (const sound of [false, true]) {
   for (const vibration of [true, false]) {
+    const level = levels.shift();
     app.showConfiguration();
     const response = JSON.stringify({
+      Sensitivity: { value: level, precision: 0 },
       SoundEnabled: { value: sound },
       VibrationEnabled: { value: vibration }
     });
     const expected = {
+      [manifest.messageKeys.Sensitivity]: level,
       [manifest.messageKeys.SoundEnabled]: Number(sound),
       [manifest.messageKeys.VibrationEnabled]: Number(vibration)
     };

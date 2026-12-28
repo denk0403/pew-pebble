@@ -1,7 +1,7 @@
 {
   "name": "pew",
   "author": "Dennis Kats",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "keywords": ["pebble-app"],
   "dependencies": {
@@ -13,7 +13,7 @@
     "sdkVersion": "3",
     "enableMultiJS": true,
     "capabilities": ["configurable"],
-    "messageKeys": ["SoundEnabled", "VibrationEnabled"],
+    "messageKeys": ["SoundEnabled", "VibrationEnabled", "Sensitivity"],
     "targetPlatforms": ["emery"],
     "watchapp": { "watchface": false },
     "resources": {

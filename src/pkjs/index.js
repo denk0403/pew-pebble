@@ -5,6 +5,22 @@ new Clay([
   {
     type: 'section',
     items: [
+      { type: 'heading', defaultValue: 'Wrist flicks' },
+      {
+        type: 'slider',
+        messageKey: 'Sensitivity',
+        label: 'Sensitivity',
+        min: 0,
+        max: 100,
+        step: 1,
+        defaultValue: 50,
+        description: 'Slide left for broader flicks or right for lighter ones.'
+      }
+    ]
+  },
+  {
+    type: 'section',
+    items: [
       { type: 'heading', defaultValue: 'Shot feedback' },
       {
         type: 'toggle',

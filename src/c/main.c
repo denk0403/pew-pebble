@@ -15,8 +15,9 @@ static const char *s_period;
 
 enum { FRAMES = 5, HOLD_MS = 150 };
 
-enum { PERSIST_SOUND = 1, PERSIST_VIBRATION = 2 };
+enum { PERSIST_SOUND = 1, PERSIST_VIBRATION = 2, PERSIST_SENSITIVITY = 3 };
 static bool s_sound_enabled, s_vibration_enabled;
+static int s_sensitivity = 50;
 
 static bool read_enabled(uint32_t key) {
   return !persist_exists(key) || persist_read_bool(key);
@@ -36,6 +37,18 @@ static void receive_settings(DictionaryIterator *inbox, void *context) {
   update_enabled(dict_find(inbox, MESSAGE_KEY_SoundEnabled), PERSIST_SOUND, &s_sound_enabled);
   update_enabled(dict_find(inbox, MESSAGE_KEY_VibrationEnabled), PERSIST_VIBRATION,
                  &s_vibration_enabled);
+  Tuple *slider = dict_find(inbox, MESSAGE_KEY_Sensitivity);
+  if (slider && (slider->type == TUPLE_INT || slider->type == TUPLE_UINT)) {
+    uint32_t value = slider->length == 1 ? slider->value->uint8 :
+                     slider->length == 2 ? slider->value->uint16 : slider->value->uint32;
+    if (value <= 100 && (int)value != s_sensitivity) {
+      s_sensitivity = (int)value;
+      motion_set_sensitivity(&s_motion, s_sensitivity);
+      if (persist_write_int(PERSIST_SENSITIVITY, s_sensitivity) < 0) {
+        APP_LOG(APP_LOG_LEVEL_WARNING, "Could not save sensitivity");
+      }
+    }
+  }
   if (!s_sound_enabled) sound_stop();
   if (!s_vibration_enabled) vibes_cancel();
 }
@@ -278,6 +291,7 @@ static void appear(Window *window) {
   update_clock(localtime(&now), MINUTE_UNIT);
   tick_timer_service_subscribe(MINUTE_UNIT, update_clock);
   s_motion = (Motion){.interval_samples = s_guns[s_gun].cooldown_ms / 10};
+  motion_set_sensitivity(&s_motion, s_sensitivity);
   accel_data_service_subscribe(2, on_accel);
   accel_service_set_sampling_rate(ACCEL_SAMPLING_100HZ);
 }
@@ -320,6 +334,10 @@ static void init(void) {
   if (!s_window) return;
   s_sound_enabled = read_enabled(PERSIST_SOUND);
   s_vibration_enabled = read_enabled(PERSIST_VIBRATION);
+  if (persist_exists(PERSIST_SENSITIVITY)) {
+    int saved = persist_read_int(PERSIST_SENSITIVITY);
+    if (saved >= 0 && saved <= 100) s_sensitivity = saved;
+  }
   app_message_register_inbox_received(receive_settings);
   AppMessageResult result = app_message_open(APP_MESSAGE_INBOX_SIZE_MINIMUM,
                                               APP_MESSAGE_OUTBOX_SIZE_MINIMUM);

@@ -8,6 +8,7 @@ static void settle(Motion *m, Vector rest, int count) {
 
 static void test_grip(int sign) {
   Motion m = {.interval_samples = 10};
+  motion_set_sensitivity(&m, 95);
   Vector rest = {0, sign * 1000, 0};
   settle(&m, rest, 10);
   // Forward thrusts, lateral movement and mixed-axis knocks.
@@ -58,6 +59,7 @@ static void test_grip(int sign) {
 static void test_cooldown(int interval_samples, int pulse_ms) {
   Vector rest = {0, 1000, 0}, kick = {0, 1400, 0};
   Motion m = {.interval_samples = interval_samples};
+  motion_set_sensitivity(&m, 95);
   settle(&m, rest, 10);
   assert(motion_update(&m, kick, false));
   settle(&m, rest, interval_samples - 1);
@@ -81,7 +83,56 @@ static void test_cooldown(int interval_samples, int pulse_ms) {
   settle(&m, rest, 15);
 }
 
+// One cycle of sinusoidal acceleration at 100 Hz models a hand moving
+// from rest to rest in 200 ms. Peak acceleration scales with travel.
+static int stroke_shots(int level, int millimetres) {
+  const int wave[] = {156, 454, 707, 891, 988, 988, 891, 707, 454, 156};
+  Motion m = {.interval_samples = 10};
+  motion_set_sensitivity(&m, level);
+  Vector rest = {0, 1000, 0};
+  settle(&m, rest, 12);
+  int shots = 0;
+  for (int i = 0; i < 20; ++i) {
+    int mg = wave[i % 10] * millimetres * 16 / 1000;
+    Vector sample = {0, 1000 + (i < 10 ? mg : -mg), 0};
+    if (motion_update(&m, sample, false)) ++shots;
+  }
+  settle(&m, rest, 24);
+  return shots;
+}
+
+static void test_sensitivity(void) {
+  Vector rest = {0, 1000, 0};
+  Motion m = {.interval_samples = 10};
+  motion_set_sensitivity(&m, 0);
+  for (int level = 1; level <= 100; ++level) {
+    int onset = m.min_onset, travel = m.min_travel;
+    motion_set_sensitivity(&m, level);
+    assert(m.min_onset < onset && m.min_travel < travel);
+  }
+  for (int sign = -1; sign <= 1; sign += 2) {
+    assert(stroke_shots(0, sign * 38) == 0);
+    assert(stroke_shots(0, sign * 80) == 1);
+    assert(stroke_shots(50, sign * 38) == 1);
+  }
+  settle(&m, rest, 10);
+  motion_set_sensitivity(&m, 0);
+  for (int i = 0; i < 6; ++i) {
+    assert(!motion_update(&m, (Vector){0, 3500, 0}, false));
+    settle(&m, rest, 9);
+  }
+  motion_set_sensitivity(&m, 50);
+  assert(!motion_update(&m, (Vector){0, 1400, 0}, false));
+  settle(&m, rest, 8);
+  motion_set_sensitivity(&m, 95);
+  assert(!motion_update(&m, (Vector){0, 1230, 0}, false));
+  settle(&m, rest, 8);
+  motion_set_sensitivity(&m, 100);
+  assert(motion_update(&m, (Vector){0, 1230, 0}, false));
+}
+
 int main(void) {
+  test_sensitivity();
   test_cooldown(10, 92);
   test_cooldown(15, 133);
   test_cooldown(8, 50);
@@ -90,6 +141,7 @@ int main(void) {
   test_grip(1);
   test_grip(-1);
   Motion m = {.interval_samples = 10};
+  motion_set_sensitivity(&m, 95);
   Vector flat = {0, 0, -1000};
   settle(&m, flat, 10);
   assert(!motion_update(&m, (Vector){0, 670, -1000}, false));

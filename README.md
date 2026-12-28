@@ -26,7 +26,10 @@ The clock follows the watch's 12/24-hour preference. The energy meter is decorat
 
 ## Phone settings
 
-In the Pebble phone app, open the settings gear for **Pew**. Switch **Sound effects** and **Vibration** on or off independently, then tap **Save**. Both start on and apply to all five guns. Turn both off for visual effects alone.
+In the Pebble phone app, open the settings gear for **Pew**, adjust the controls, then tap **Save**.
+
+- **Sensitivity** ranges from 0 to 100 and starts at 50. Slide left for broader wrist movements or right for lighter flicks. At 0, try moving your hand a few inches in one brisk stroke. Around 95 feels like earlier versions of Pew. The slider leaves button firing and cooldowns unchanged.
+- **Sound effects** and **Vibration** switch on or off independently. Both start on and apply to all five guns. Turn both off for visual effects alone.
 
 Pew saves the choices on the watch and the phone. If Pew was closed or disconnected when you saved, open it on the watch with the phone connected to sync the changes. If sound is enabled but silent, check the watch's speaker volume, mute setting and Quiet Time.
 
@@ -44,7 +47,9 @@ To update a paired watch with a CloudPebble developer connection, run `pebble in
 
 ## Motion and sound
 
-The detector samples at 100 Hz. In a thumb-up grip, gravity is mostly along the strap (the watch's Y axis). The detector accepts either sign of Y and looks for a change of at least 250 milli-g over 20 ms or 360 milli-g over 40 ms. It rejects changes dominated by thrusting along the forearm or swinging sideways. An abrupt whole-arm movement in the same direction can look like a wrist flick to the accelerometer.
+The detector samples at 100 Hz. In a thumb-up grip, gravity is mostly along the strap (the watch's Y axis). The detector accepts either sign of Y and compares acceleration changes over 20 and 40 ms. It rejects changes dominated by thrusting along the forearm or swinging sideways.
+
+As sensitivity decreases, a cubic curve increases the amount of motion needed to fire. For broader strokes the detector accumulates acceleration in one direction for up to 160 ms, using the initial wrist orientation as a reference. This estimates movement over a short interval. The distance needed varies with speed and wrist angle, and an abrupt whole-arm movement in the same direction can look like a wrist flick.
 
 The detector re-arms during each cooldown. The app synthesizes all five sounds once at launch and mixes up to five overlapping shots into one signed 16-bit PCM stream at 16 kHz. Switching guns lets the previous sound finish. The mixer soft-limits peaks to avoid clipping. When starting a burst, Pew gives the speaker 80 ms to start before writing the first batch. Audible latency also depends on the firmware and audio hardware.
 
@@ -61,7 +66,7 @@ cc -std=c11 -Wall -Wextra src/c/mixer.c tests/mixer_test.c -o /tmp/pew-mixer-tes
 /tmp/pew-mixer-test
 ```
 
-With Photon selected in the emulator, inject five alternating flicks 100 ms apart. Expect five shots with overlapping tails and a refilled energy meter.
+With Photon selected and sensitivity set to 95, inject five alternating flicks 100 ms apart in the emulator. Expect five shots with overlapping tails and a refilled energy meter. At the default sensitivity of 50, the same short jolts should produce no shots.
 
 ```sh
 awk 'BEGIN {
